@@ -192,4 +192,3 @@ class TestLostRobotDescriptionResponse(unittest.TestCase):
               'after the lost answer')
         proc_output.assertWaitFor(
             'answered get_parameters request 2', process=server, stream='stdout', timeout=5)
-
