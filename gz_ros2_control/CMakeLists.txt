@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.5)
 project(gz_ros2_control)
 
+# jsoncpp's config, found through ignition-gazebo6 -> ignition-fuel_tools7, asks for
+# CMake < 3.5, which CMake 4 refuses. CMake < 4 ignores this variable.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+
 # Default to C11
 if(NOT CMAKE_C_STANDARD)
     set(CMAKE_C_STANDARD 11)
