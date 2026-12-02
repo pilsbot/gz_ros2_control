@@ -23,6 +23,12 @@ thread: the simulation never starts (pilsbot/pilsbot_simulation#26).
 
 Here a stand-in for robot_state_publisher drops the first get_parameters
 request. The controller manager must come up anyway.
+
+Run it through CTest (colcon test): the CMake runner gives it its own
+ROS_DOMAIN_ID, so no other robot_state_publisher, client or controller manager
+shares its graph. It is skipped where Gazebo is missing, or with
+PILSBOT_SKIP_GAZEBO_TESTS=1; `colcon test --ctest-args -LE gazebo` leaves it
+out as well.
 """
 
 import atexit
@@ -122,6 +128,16 @@ def gazebo_server_cmd(world):
     return ['gz', 'sim', '-s', '-r', '-v', '3', world]
 
 
+def gazebo_unavailable():
+    """Why this machine cannot run the test, or None."""
+    if os.environ.get('PILSBOT_SKIP_GAZEBO_TESTS', '') not in ('', '0'):
+        return 'PILSBOT_SKIP_GAZEBO_TESTS is set'
+    executable = gazebo_server_cmd('')[0]
+    if shutil.which(executable) is None:
+        return f'Gazebo ({executable}) is not installed'
+    return None
+
+
 def loaded_plugin(pid):
     """Path of the gz_ros2_control-system library mapped into the process, if any."""
     try:
@@ -132,6 +148,7 @@ def loaded_plugin(pid):
     return ', '.join(sorted(paths)) or 'not loaded'
 
 
+@unittest.skipIf(gazebo_unavailable() is not None, gazebo_unavailable())
 @pytest.mark.launch_test
 def generate_test_description():
     tmp = tempfile.mkdtemp(prefix='gz_ros2_control_lost_response_')
@@ -193,5 +210,12 @@ class TestLostRobotDescriptionResponse(unittest.TestCase):
             'answer was lost: gz_ros2_control still waits for it')
         print(f'controller manager up {time.monotonic() - dropped_at:.1f} s '
               'after the lost answer')
-        proc_output.assertWaitFor(
-            'answered get_parameters request 2', process=server, stream='stdout', timeout=5)
+        # The plugin got robot_description from the stand-in by asking again, not from
+        # another node or another controller manager on the graph.
+        try:
+            proc_output.assertWaitFor(
+                'answered get_parameters request 2', process=server, stream='stdout',
+                timeout=5)
+        except AssertionError:
+            self.fail('a controller manager is up, but the stand-in never answered a second '
+                      'get_parameters request: is another ROS graph on this ROS_DOMAIN_ID?')

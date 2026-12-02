@@ -4,7 +4,7 @@
 > The 0.7.21 plugin from apt waits forever for `robot_description` when robot_state_publisher's answer is lost (rmw_fastrtps drops it under load), so the simulation start hangs at random ([pilsbot/pilsbot_simulation#26](https://github.com/pilsbot/pilsbot_simulation/issues/26)).
 > Here `getURDF()` waits a few seconds per answer and asks again.
 > We do not expect a fixed Fortress/Humble release, so the Pilsbot workspace builds this fork from source (`src/desktop.repos` in [pilsbot_vscode_ws](https://github.com/pilsbot/pilsbot_vscode_ws)), and its build shadows `ros-humble-gz-ros2-control`.
-> The demo and upstream test packages carry `COLCON_IGNORE`, so the workspace builds and tests only the plugin; the regression test is `gz_ros2_control/test/test_lost_robot_description_response.py`.
+> The demo and upstream test packages carry `COLCON_IGNORE`, so the workspace builds and tests only the plugin; the regression test is `gz_ros2_control/test/test_lost_robot_description_response.py` (CTest label `gazebo`, its own `ROS_DOMAIN_ID`; skipped with `PILSBOT_SKIP_GAZEBO_TESTS=1`).
 > Apart from that and a CMake 4 build fix, this is upstream's `humble` branch.
 
 License | Build Status | Package build
