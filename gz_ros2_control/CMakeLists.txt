@@ -131,5 +131,13 @@ pluginlib_export_plugin_description_file(gz_ros2_control gz_hardware_plugins.xml
 
 ament_environment_hooks("${CMAKE_CURRENT_SOURCE_DIR}/hooks/${PROJECT_NAME}.dsv.in")
 
+if(BUILD_TESTING)
+  find_package(launch_testing_ament_cmake REQUIRED)
+  # Starts a headless Gazebo server; with a lost robot_description answer 0.7.21 hangs.
+  add_launch_test(test/test_lost_robot_description_response.py
+    TIMEOUT 90
+  )
+endif()
+
 # Setup the project
 ament_package()
