@@ -15,6 +15,7 @@
 #include <unistd.h>
 
 #include <chrono>
+#include <future>
 #include <map>
 #include <memory>
 #include <regex>
@@ -56,6 +57,9 @@
 
 namespace gz_ros2_control
 {
+/// \brief How long getURDF() waits for one get_parameters answer before it asks again
+constexpr std::chrono::seconds kRobotDescriptionResponseTimeout{3};
+
 //////////////////////////////////////////////////
 class GazeboSimROS2ControlPluginPrivate
 {
@@ -196,7 +200,7 @@ std::string GazeboSimROS2ControlPluginPrivate::getURDF() const
       RCLCPP_ERROR(
         node_->get_logger(), "Interrupted while waiting for %s service. Exiting.",
         robot_description_node_.c_str());
-      return 0;
+      return {};
     }
     RCLCPP_ERROR(
       node_->get_logger(), "%s service not available, waiting again...",
@@ -210,13 +214,28 @@ std::string GazeboSimROS2ControlPluginPrivate::getURDF() const
 
   // search and wait for robot_description on param server
   while (urdf_string.empty()) {
+    if (!rclcpp::ok()) {
+      RCLCPP_ERROR(
+        node_->get_logger(), "Interrupted while waiting for %s. Exiting.",
+        this->robot_description_.c_str());
+      return {};
+    }
     RCLCPP_DEBUG(
       node_->get_logger(), "param_name %s",
       this->robot_description_.c_str());
 
     try {
       auto f = parameters_client->get_parameters({this->robot_description_});
-      f.wait();
+      // The answer can be lost: rmw_fastrtps drops a response when the client's reader
+      // is not matched yet, which happens under load. Without a bound this waits forever,
+      // on Gazebo's server thread. Ask again instead.
+      if (f.wait_for(kRobotDescriptionResponseTimeout) != std::future_status::ready) {
+        RCLCPP_WARN(
+          node_->get_logger(), "No answer from %s for %s within %.1f s, asking again.",
+          robot_description_node_.c_str(), this->robot_description_.c_str(),
+          std::chrono::duration<double>(kRobotDescriptionResponseTimeout).count());
+        continue;
+      }
       std::vector<rclcpp::Parameter> values = f.get();
       urdf_string = values[0].as_string();
     } catch (const std::exception & e) {

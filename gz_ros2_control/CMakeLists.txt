@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.5)
 project(gz_ros2_control)
 
+# jsoncpp's config, found through ignition-gazebo6 -> ignition-fuel_tools7, asks for
+# CMake < 3.5, which CMake 4 refuses. CMake < 4 ignores this variable.
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+
 # Default to C11
 if(NOT CMAKE_C_STANDARD)
     set(CMAKE_C_STANDARD 11)
@@ -130,6 +134,22 @@ install(TARGETS ign_ros2_control-system
 pluginlib_export_plugin_description_file(gz_ros2_control gz_hardware_plugins.xml)
 
 ament_environment_hooks("${CMAKE_CURRENT_SOURCE_DIR}/hooks/${PROJECT_NAME}.dsv.in")
+
+if(BUILD_TESTING)
+  find_package(ament_cmake_ros REQUIRED)
+  find_package(launch_testing_ament_cmake REQUIRED)
+  # Starts a headless Gazebo server; with a lost robot_description answer 0.7.21 hangs.
+  # It skips itself where Gazebo is missing or with PILSBOT_SKIP_GAZEBO_TESTS=1, and
+  # label "gazebo" lets `colcon test --ctest-args -LE gazebo` leave it out, like the
+  # Pilsbot workspace's other Gazebo tests. RUNNER gives it a free ROS_DOMAIN_ID, so
+  # its stand-in robot_state_publisher and the controller manager stay off any other
+  # ROS graph. RUNNER goes before LABELS, which would swallow it.
+  add_launch_test(test/test_lost_robot_description_response.py
+    RUNNER "${ament_cmake_ros_DIR}/run_test_isolated.py"
+    TIMEOUT 90
+    LABELS "launch_test;gazebo"
+  )
+endif()
 
 # Setup the project
 ament_package()
