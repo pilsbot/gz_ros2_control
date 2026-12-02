@@ -25,7 +25,9 @@ Here a stand-in for robot_state_publisher drops the first get_parameters
 request. The controller manager must come up anyway.
 """
 
+import atexit
 import os
+import shutil
 import sys
 import tempfile
 import time
@@ -133,6 +135,7 @@ def loaded_plugin(pid):
 @pytest.mark.launch_test
 def generate_test_description():
     tmp = tempfile.mkdtemp(prefix='gz_ros2_control_lost_response_')
+    atexit.register(shutil.rmtree, tmp, ignore_errors=True)
     paths = {name: os.path.join(tmp, name)
              for name in ('robot.urdf', 'controllers.yaml', 'world.sdf')}
     with open(paths['robot.urdf'], 'w') as f:
